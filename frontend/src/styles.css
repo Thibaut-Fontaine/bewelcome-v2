@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+/*
+ * BeWelcome design tokens — minimal first-slice palette. No external
+ * fonts/assets are loaded; font stacks fall back to system fonts.
+ */
+@theme {
+  /* Brand (legacy #f37000 / #cd5e00) */
+  --color-bw-brand: #f37000;
+  --color-bw-brand-dark: #cd5e00;
+  /* Accessible action orange (proposal in design-system §3.2) */
+  --color-bw-action: #a84800;
+  --color-bw-action-hover: #8a3a00;
+  /* Links / info */
+  --color-bw-link: #1f4f9a;
+  --color-bw-link-dark: #153b74;
+  /* Ink and surfaces */
+  --color-bw-ink: #0f172a;
+  --color-bw-muted: #475569;
+  --color-bw-canvas-warm: #fffaf4;
+  --color-bw-surface: #ffffff;
+  --color-bw-border: #e5e5e5;
+  --color-bw-input-border: #cccccc;
+  /* Feedback */
+  --color-bw-hosting: #00b855;
+  --color-bw-danger: #b91c1c;
+  --color-bw-danger-dark: #7f1d1d;
+  --color-bw-warning: #9a3412;
+  --color-bw-notice: #cce6fd;
+  /* Typography */
+  --font-bw-body: "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-bw-heading: "Signika", "Noto Sans", system-ui, sans-serif;
+  /* Radius / shadow */
+  --radius-bw-4: 4px;
+  --radius-bw-6: 6px;
+  --radius-bw-8: 8px;
+  --shadow-bw-sm: 0 1px 2px rgb(15 23 42 / 0.08);
+  --shadow-bw-md: 0 4px 12px rgb(15 23 42 / 0.12);
+  /* Legacy breakpoints: sm 600, md 900, lg 1200 */
+  --breakpoint-sm: 600px;
+  --breakpoint-md: 900px;
+  --breakpoint-lg: 1200px;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    background-color: var(--color-bw-canvas-warm);
+    color: var(--color-bw-ink);
+    font-family: var(--font-bw-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-bw-heading);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-bw-link);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-bw-notice);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

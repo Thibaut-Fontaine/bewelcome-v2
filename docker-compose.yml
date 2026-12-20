@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bewelcome}
+      POSTGRES_USER: ${POSTGRES_USER:-bewelcome}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bewelcome_dev_password}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - bewelcome_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-bewelcome}:${POSTGRES_PASSWORD:-bewelcome_dev_password}@db:5432/${POSTGRES_DB:-bewelcome}
+      PORT: "3000"
+      HOST: 0.0.0.0
+      NODE_ENV: production
+      # Local Docker serves plain HTTP on localhost; set to true behind HTTPS.
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  frontend:
+    build:
+      context: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:5173:80"
+
+volumes:
+  bewelcome_db_data:
