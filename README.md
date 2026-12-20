@@ -58,7 +58,7 @@ production-ready.
 | Backend | Node.js 24, TypeScript, Fastify 5, Zod 4, `pg`, Argon2id (built-in `node:crypto`), Vitest |
 | Frontend | React 19, TypeScript, Vite 7, TanStack Router + TanStack Query, React Hook Form + Zod, Tailwind CSS 4, Vitest + Testing Library + MSW |
 | Database | PostgreSQL 16 + PostGIS 3.4 (`postgis/postgis:16-3.4`); extensions `pgcrypto`, `citext`, `pg_trgm`, `unaccent`, `postgis` |
-| Containers | Multi-stage Node 24 images for backend and frontend build; nginx 1.27 Alpine serves the frontend and proxies `/api/` |
+| Containers | Multi-stage Node 24 images for backend and frontend build; unprivileged nginx 1.27 Alpine (`nginxinc/nginx-unprivileged`, port 8080) serves the frontend and proxies `/api/` |
 
 ## Quick start
 
@@ -117,12 +117,17 @@ file (see `.env.example`):
 |---|---|---|
 | `POSTGRES_DB` | `bewelcome` | Database name |
 | `POSTGRES_USER` | `bewelcome` | Database user |
-| `POSTGRES_PASSWORD` | `bewelcome_dev_password` | Development-only database password |
+| `POSTGRES_PASSWORD` | `bewelcome_dev_password` | Development-only database password; replace with a long random secret in any shared/production deployment |
 | `SESSION_COOKIE_SECURE` | `false` in Compose | Adds `Secure` to auth cookies; set `true` behind HTTPS |
+| `ENABLE_HSTS` | `false` | Sends `Strict-Transport-Security` from the API; enable only when served over HTTPS |
+| `TRUST_PROXY` | `false` | Trusts `X-Forwarded-*` headers; enable only behind a trusted reverse proxy |
+| `BODY_LIMIT_BYTES` | `1048576` | API request body limit (1 MiB; allowed range 256..10485760) |
 
 The defaults are for local development only. If you change `POSTGRES_PASSWORD`
 after the volume has been initialized, PostgreSQL keeps the old password until
-the volume is recreated or the role is altered.
+the volume is recreated or the role is altered. See
+[security/README.md](security/README.md) and [SECURITY.md](SECURITY.md) for the
+security baseline, TLS example and open items.
 
 ### Data persistence
 
@@ -181,6 +186,8 @@ Other optional backend variables:
 - `SESSION_TTL_SECONDS`, `REMEMBER_TTL_SECONDS`, `PASSWORD_RESET_TTL_SECONDS`
 - `ARGON2_MEMORY_KIB`, `ARGON2_TIME_COST`, `ARGON2_PARALLELISM`,
   `ARGON2_TAG_LENGTH`
+- `ENABLE_HSTS` (default `false`), `TRUST_PROXY` (default `false`),
+  `BODY_LIMIT_BYTES` (default `1048576`)
 
 ### 3. Frontend
 
@@ -248,27 +255,54 @@ afterward; only point it at a disposable database.
 │   │   ├── router.tsx     # TanStack Router route tree
 │   │   └── styles.css     # Tailwind CSS entry and design tokens
 │   ├── Dockerfile
-│   ├── nginx.conf         # SPA fallback + /api/ reverse proxy
+│   ├── nginx.conf         # SPA fallback + /api/ reverse proxy + security headers
 │   └── .dockerignore
+├── security/
+│   ├── README.md          # security overview, checks, residual risks, reporting
+│   ├── THREAT_MODEL.md    # assets, actors, trust boundaries, threats, residual risks
+│   ├── CHECKLIST.md       # OWASP-style checklist with Done/Partial/Open status
+│   ├── nginx/             # production TLS example + dev TLS proxy config/README
+│   ├── scripts/           # generate-dev-cert.sh (self-signed, gitignored)
+│   ├── tests/             # security-audit.mjs (dependency-free static audit)
+│   └── docker-compose.tls.yml  # optional local HTTPS Compose override
 ├── start.sh              # one-command build, start, and readiness check
 ├── docker-compose.yml
 ├── .env.example
+├── SECURITY.md           # security policy and private reporting placeholder
 └── README.md
 ```
 
 ## Security and status notes
 
+- **Security documentation and checks:** see [security/README.md](security/README.md)
+  for the full overview, [security/THREAT_MODEL.md](security/THREAT_MODEL.md),
+  [security/CHECKLIST.md](security/CHECKLIST.md), the production TLS nginx
+  example in [security/nginx/README.md](security/nginx/README.md), and
+  [SECURITY.md](SECURITY.md) for reporting. Run the baseline checks with
+  `node security/tests/security-audit.mjs` and `cd backend && npx vitest run
+  tests/security.test.ts`. **No system can be guaranteed 100% secure** — the
+  docs list residual risks and open items honestly.
 - **No secrets are committed.** `.env` and `.env.*` are ignored (except
-  `.env.example`); the example file contains development placeholders only.
-  Backend configuration comes from environment variables.
-- **Change defaults in production.** Replace the Compose database password,
-  serve over HTTPS with `SESSION_COOKIE_SECURE=true`, and run the API behind a
-  properly configured reverse proxy.
+  `.env.example`); certificates and private keys are gitignored and not
+  committed; the example file contains development placeholders only. Backend
+  configuration comes from environment variables.
+- **Change defaults in production.** Replace the Compose database password
+  (and alter/recreate the role if the volume already exists), serve over HTTPS
+  with real certificates and `SESSION_COOKIE_SECURE=true` / `ENABLE_HSTS=true`
+  (see `security/docker-compose.tls.yml` for a local HTTPS override), and run
+  the API behind a properly configured reverse proxy
+  (`security/nginx/bewelcome-tls.conf`). The security headers,
+  `no-new-privileges`, dropped capabilities and non-root runtime users are
+  enabled by default in the containers.
 - **Email is not wired.** Signup confirmation and password reset generate
   records in `bw.email_outbox`, but nothing sends them, so users cannot receive
-  confirmation or reset links out of the box.
-- **Open decisions remain.** Rate limiting/captcha, OAuth and mobile token
-  flows, content/i18n storage, privacy retention/export workflows, and other
-  product decisions are not finalized. Treat this codebase as an experimental
-  V1 foundation.
+  confirmation or reset links out of the box. The outbox contains raw one-time
+  tokens and must be protected until a mail worker exists.
+- **Open decisions and security gaps remain.** Rate limiting/captcha,
+  OAuth/mobile token flows, secret management, backups/monitoring, WAF/DDoS
+  protection, admin/ETL security and an independent penetration test are not
+  in place; see [security/CHECKLIST.md](security/CHECKLIST.md#open-gaps-summary-must-be-addressed-before-production).
+  Content/i18n storage, privacy retention/export workflows and other product
+  decisions are also not finalized. Treat this codebase as an experimental V1
+  foundation.
 - **License:** not yet specified.

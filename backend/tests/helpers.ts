@@ -1,6 +1,7 @@
 import { buildApp, type AppDependencies } from '../src/app.js';
 import type { AuthConfig } from '../src/auth/authConfig.js';
 import { PasswordHasher } from '../src/auth/password.js';
+import type { SecurityConfig } from '../src/http/security.js';
 import { AuthService } from '../src/auth/service.js';
 import type {
   LocationRepository,
@@ -131,6 +132,7 @@ export interface TestAppOptions {
   authRepository?: InMemoryAuthRepository;
   authConfig?: AuthConfig;
   authService?: AuthService;
+  securityConfig?: Partial<SecurityConfig>;
   /** Seed the default alice member + session (default true). */
   seedDefaultAuth?: boolean;
 }
@@ -204,6 +206,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
     publicContentRepository,
     authService,
     authConfig,
+    securityConfig: options.securityConfig,
     now,
     logger: false,
   };
