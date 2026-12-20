@@ -17,6 +17,14 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Certificates and private keys (never commit real certs/secrets)
+security/certs/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
 # Editors / OS
 .DS_Store
 .idea/

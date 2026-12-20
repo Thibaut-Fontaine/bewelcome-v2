@@ -5,6 +5,10 @@ import { PostgresAuthRepository } from './auth/authRepository.js';
 import { AuthService } from './auth/service.js';
 import { loadConfig, requireDatabaseUrl } from './config.js';
 import { createPool } from './db/pool.js';
+import {
+  REQUEST_LOG_REDACT_PATHS,
+  loadSecurityConfig,
+} from './http/security.js';
 import { PostgresLocationRepository } from './repositories/locationRepository.js';
 import { PostgresMemberSearchRepository } from './repositories/memberSearchRepository.js';
 import { PostgresMemberProfileRepository } from './repositories/memberProfileRepository.js';
@@ -21,6 +25,7 @@ import { PostgresInboxSearchRepository } from './search/inboxSearch.js';
 export async function main(): Promise<void> {
   const config = loadConfig(process.env);
   const authConfig = loadAuthConfig(process.env);
+  const securityConfig = loadSecurityConfig(process.env);
   const databaseUrl = requireDatabaseUrl(config);
   const pool = createPool(databaseUrl);
   const authService = new AuthService({
@@ -44,15 +49,11 @@ export async function main(): Promise<void> {
     publicContentRepository: new PostgresPublicContentRepository(pool),
     authService,
     authConfig,
+    securityConfig,
     logger: {
       level: config.logLevel,
       redact: {
-        paths: [
-          'req.headers.authorization',
-          'req.headers.cookie',
-          'req.headers["x-csrf-token"]',
-          'res.headers["set-cookie"]',
-        ],
+        paths: [...REQUEST_LOG_REDACT_PATHS],
         censor: '[redacted]',
       },
     },

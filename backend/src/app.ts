@@ -7,6 +7,11 @@ import type { AuthConfig } from './auth/authConfig.js';
 import './auth/types.js';
 import type { AuthService } from './auth/service.js';
 import { ERROR_CODES, errorEnvelope } from './http/errors.js';
+import {
+  DEFAULT_SECURITY_CONFIG,
+  registerSecurityHeaders,
+  type SecurityConfig,
+} from './http/security.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerLocationRoutes } from './routes/locations.js';
@@ -43,6 +48,7 @@ export interface AppDependencies {
   publicContentRepository?: PublicContentRepository;
   authService: AuthService;
   authConfig: AuthConfig;
+  securityConfig?: Partial<SecurityConfig>;
   now?: () => Date;
   logger?: FastifyServerOptions['logger'];
   disableRequestLogging?: boolean;
@@ -57,16 +63,26 @@ function unconfiguredRepository<T extends object>(name: string): T {
 }
 
 export function buildApp(deps: AppDependencies): FastifyInstance {
+  const securityConfig: SecurityConfig = {
+    ...DEFAULT_SECURITY_CONFIG,
+    ...deps.securityConfig,
+  };
   const app = Fastify({
     logger: deps.logger ?? false,
     // Avoid logging raw query strings (search terms / location parameters may be PII).
     logController: new LogController({
       disableRequestLogging: deps.disableRequestLogging ?? true,
     }),
+    // Explicit request body limit (default 1 MiB; configurable via BODY_LIMIT_BYTES).
+    bodyLimit: securityConfig.bodyLimitBytes,
+    // Do not trust X-Forwarded-* headers unless explicitly deployed behind a proxy.
+    trustProxy: securityConfig.trustProxy,
   });
 
   app.decorateRequest('member', null);
   app.decorateRequest('auth', null);
+
+  registerSecurityHeaders(app, securityConfig);
 
   app.setNotFoundHandler((_request, reply) => {
     return reply

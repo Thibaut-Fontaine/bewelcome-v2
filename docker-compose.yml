@@ -4,11 +4,19 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-bewelcome}
       POSTGRES_USER: ${POSTGRES_USER:-bewelcome}
+      # Development default only: override POSTGRES_PASSWORD in .env for any
+      # shared or production deployment (and recreate/alter the role if the
+      # volume already exists).
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bewelcome_dev_password}
     ports:
       - "127.0.0.1:55432:5432"
     volumes:
       - bewelcome_db_data:/var/lib/postgresql/data
+    # The postgres entrypoint starts as root to chown PGDATA and drop to the
+    # postgres user, so capabilities are not dropped here; no-new-privileges
+    # prevents regaining privileges through setuid binaries.
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -24,13 +32,27 @@ services:
       PORT: "3000"
       HOST: 0.0.0.0
       NODE_ENV: production
-      # Local Docker serves plain HTTP on localhost; set to true behind HTTPS.
+      # Local Docker serves plain HTTP on localhost; set to true behind HTTPS
+      # (see security/docker-compose.tls.yml and security/nginx/).
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      ENABLE_HSTS: ${ENABLE_HSTS:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      BODY_LIMIT_BYTES: ${BODY_LIMIT_BYTES:-1048576}
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "127.0.0.1:3000:3000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   frontend:
     build:
@@ -38,7 +60,17 @@ services:
     depends_on:
       - backend
     ports:
-      - "127.0.0.1:5173:80"
+      - "127.0.0.1:5173:8080"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
 volumes:
   bewelcome_db_data:
