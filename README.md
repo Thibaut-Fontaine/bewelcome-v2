@@ -5,6 +5,29 @@ This repository contains the first Version 1 foundation: a Node.js/TypeScript
 API backed by PostgreSQL 16 + PostGIS, and a React + TypeScript web client,
 packaged with Docker Compose for local use.
 
+## Repository scope
+
+This repository is the **canonical home for the modern BeWelcome application
+code**: the Node.js/TypeScript backend, React frontend, database migrations,
+Docker/Compose setup, tests, and the `security/` folder. It contains **only new
+application code** and app-level documentation (`README.md`, `AGENTS.md`,
+`SECURITY.md`, `security/**`).
+
+Legacy BeWelcome PHP code, rewrite research, the PHP codebase mapper and
+mapping tooling, and analysis/data/design/verification deliverables are
+maintained separately and are intentionally **not** part of this repository.
+Do not add legacy clones, analysis artifacts, or research docs here.
+
+- Contribution and agent rules: [AGENTS.md](AGENTS.md) (TDD required for code
+  changes, branch + PR workflow, no secrets/.env/certs committed, loopback dev
+  ports, tests and security audit).
+- Security baseline, hardening, tests and residual risks:
+  [security/README.md](security/README.md),
+  [security/THREAT_MODEL.md](security/THREAT_MODEL.md),
+  [security/CHECKLIST.md](security/CHECKLIST.md), and [SECURITY.md](SECURITY.md).
+- One-command local stack: [`./start.sh`](#quick-start) (also covered below).
+- License: not yet specified.
+
 ## Status
 
 This is a **V1 foundation**, not a finished BeWelcome replacement and not
@@ -268,6 +291,7 @@ afterward; only point it at a disposable database.
 ├── start.sh              # one-command build, start, and readiness check
 ├── docker-compose.yml
 ├── .env.example
+├── AGENTS.md             # repository scope and contribution/agent rules
 ├── SECURITY.md           # security policy and private reporting placeholder
 └── README.md
 ```
