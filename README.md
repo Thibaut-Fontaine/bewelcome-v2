@@ -60,13 +60,21 @@ production-ready.
 | Database | PostgreSQL 16 + PostGIS 3.4 (`postgis/postgis:16-3.4`); extensions `pgcrypto`, `citext`, `pg_trgm`, `unaccent`, `postgis` |
 | Containers | Multi-stage Node 24 images for backend and frontend build; nginx 1.27 Alpine serves the frontend and proxies `/api/` |
 
-## Quick start with Docker Compose
+## Quick start
 
-Requirements: Docker Engine with Compose v2.
+Requirements: Docker (Docker Engine or Docker Desktop) with Docker Compose
+(`docker compose`, or legacy `docker-compose`) and an internet connection for
+the first build. The first run downloads base images and installs Node
+dependencies inside Docker, so it can take a few minutes.
 
 ```bash
-docker compose up --build
+./start.sh
 ```
+
+This single command builds the backend and frontend images, starts the database,
+backend, and frontend, and waits until the API health endpoint and the frontend
+are reachable (up to 120 seconds; on failure it prints Compose status and logs
+and exits non-zero).
 
 Then open:
 
@@ -88,6 +96,17 @@ The database starts **empty** — there is no seed or demo data. Open
 <http://localhost:5173/signup> to create the first account; signup logs you in
 automatically.
 
+Useful commands:
+
+```bash
+./start.sh logs            # follow logs from all services
+./start.sh stop            # stop the stack, keep database data
+./start.sh stop --volumes  # stop the stack and DELETE the database volume
+```
+
+Manual fallback without the script: `docker compose up --build` (or
+`docker compose up --build -d` to run detached).
+
 ### Configuration
 
 All services bind to `127.0.0.1` only (database `55432`, API `3000`, frontend
@@ -107,12 +126,16 @@ the volume is recreated or the role is altered.
 
 ### Data persistence
 
-Database files live in the named volume `bewelcome_db_data`.
+Database files live in the named volume `bewelcome_db_data` and are kept across
+`./start.sh` rebuilds/restarts and `./start.sh stop`. To stop the stack and
+delete the volume, run:
 
 ```bash
-docker compose down       # stop containers, keep database data
-docker compose down -v    # stop containers and DELETE the database volume
+./start.sh stop --volumes
 ```
+
+The equivalent raw Compose commands are `docker compose down` (stop, keep data)
+and `docker compose down -v` (stop, delete data).
 
 ## Local development without Docker
 
@@ -227,6 +250,7 @@ afterward; only point it at a disposable database.
 │   ├── Dockerfile
 │   ├── nginx.conf         # SPA fallback + /api/ reverse proxy
 │   └── .dockerignore
+├── start.sh              # one-command build, start, and readiness check
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
