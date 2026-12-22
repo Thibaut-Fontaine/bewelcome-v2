@@ -9,6 +9,9 @@ residual-risk documentation — not a security guarantee.
 
 ## Documentation
 
+- [security/ARCHITECTURE.md](security/ARCHITECTURE.md) — main end-to-end ASCII
+  security architecture map: edge/TLS, React, Fastify/auth pipeline, data zone,
+  runtime, assurance and enforced-vs-open controls.
 - [security/README.md](security/README.md) — overview, how to run checks,
   covered controls, residual risks and reporting instructions.
 - [security/THREAT_MODEL.md](security/THREAT_MODEL.md) — assets, actors, trust
@@ -65,4 +68,5 @@ Please include:
 Rate limiting/CAPTCHA, OAuth/mobile token flows, email delivery/outbox
 handling, production secret management, backups, monitoring, WAF/DDoS
 protection and an independent penetration test are not in place yet. See
+[security/ARCHITECTURE.md](security/ARCHITECTURE.md) for the end-to-end map and
 [security/CHECKLIST.md](security/CHECKLIST.md) for the full honest status.

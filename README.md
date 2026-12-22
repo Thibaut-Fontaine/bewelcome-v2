@@ -21,7 +21,8 @@ Do not add legacy clones, analysis artifacts, or research docs here.
 - Contribution and agent rules: [AGENTS.md](AGENTS.md) (TDD required for code
   changes, branch + PR workflow, no secrets/.env/certs committed, loopback dev
   ports, tests and security audit).
-- Security baseline, hardening, tests and residual risks:
+- Security baseline, hardening, tests and residual risks — start with the
+  [end-to-end security architecture map](security/ARCHITECTURE.md), then
   [security/README.md](security/README.md),
   [security/THREAT_MODEL.md](security/THREAT_MODEL.md),
   [security/CHECKLIST.md](security/CHECKLIST.md), and [SECURITY.md](SECURITY.md).
@@ -281,6 +282,7 @@ afterward; only point it at a disposable database.
 │   ├── nginx.conf         # SPA fallback + /api/ reverse proxy + security headers
 │   └── .dockerignore
 ├── security/
+│   ├── ARCHITECTURE.md    # main end-to-end ASCII security architecture map
 │   ├── README.md          # security overview, checks, residual risks, reporting
 │   ├── THREAT_MODEL.md    # assets, actors, trust boundaries, threats, residual risks
 │   ├── CHECKLIST.md       # OWASP-style checklist with Done/Partial/Open status
@@ -298,8 +300,10 @@ afterward; only point it at a disposable database.
 
 ## Security and status notes
 
-- **Security documentation and checks:** see [security/README.md](security/README.md)
-  for the full overview, [security/THREAT_MODEL.md](security/THREAT_MODEL.md),
+- **Security documentation and checks:** start with the
+  [end-to-end security architecture map](security/ARCHITECTURE.md), then
+  [security/README.md](security/README.md) for the full overview,
+  [security/THREAT_MODEL.md](security/THREAT_MODEL.md),
   [security/CHECKLIST.md](security/CHECKLIST.md), the production TLS nginx
   example in [security/nginx/README.md](security/nginx/README.md), and
   [SECURITY.md](SECURITY.md) for reporting. Run the baseline checks with
