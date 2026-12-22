@@ -10,6 +10,22 @@ risk documentation, but it is not a security certification, not a guarantee
 against compromise, and not a substitute for an independent penetration test
 or a production hardening review.
 
+## Security architecture map
+
+**Start here:** [ARCHITECTURE.md](ARCHITECTURE.md) is the main end-to-end
+security map of the project. It contains one authoritative ASCII schema linking
+untrusted actors, nginx/TLS edge, React SPA, Fastify request hardening, the
+staged auth/CSRF/RBAC/validation/SQL pipeline, PostgreSQL/PostGIS, Docker
+runtime, assurance layers and integrated auth sub-flows, plus enforced-vs-open
+tables. Read it alongside:
+
+- [THREAT_MODEL.md](THREAT_MODEL.md) — assets, actors, trust boundaries, threats,
+  mitigations and residual risks.
+- [CHECKLIST.md](CHECKLIST.md) — Done / Partial / Open checklist with evidence.
+- [nginx/README.md](nginx/README.md) — production TLS example and local HTTPS
+  development override.
+- [SECURITY.md](../SECURITY.md) — security policy and reporting placeholder.
+
 ## How to run the checks
 
 Requirements: Node.js 24 for the backend, Node.js >= 20.19 for the frontend,
@@ -75,7 +91,7 @@ send attacks, scan containers or prove runtime behavior. The backend tests use
 | TLS / edge proxy | Production host nginx example: 80 ACME + 80→443 redirect, TLS 1.2/1.3 only, ECDHE AEAD ciphers, session cache/timeout, tickets off, HSTS, security headers, upstream header hiding, request limits. Dev TLS override uses a self-signed gitignored cert | `security/nginx/bewelcome-tls.conf`, `security/nginx/bewelcome-tls-docker.conf`, `security/docker-compose.tls.yml`, `security/nginx/README.md` |
 | Containers | Backend runs as `USER node` with `NODE_ENV=production`; frontend uses `nginxinc/nginx-unprivileged:1.27-alpine` listening on 8080; all services `security_opt: no-new-privileges:true`, backend/frontend `cap_drop: ALL`, all ports bound to `127.0.0.1`, healthchecks | `backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml` |
 | Secrets / config | No secrets or certificates tracked; `.env` ignored; `.env.example` has development placeholders and warnings; backend reads environment only; request log redaction paths for auth/cookie/CSRF/password/token fields; request logging disabled by default | `.gitignore`, `.env.example`, `backend/src/http/security.ts`, `backend/src/server.ts`, `security/tests/security-audit.mjs` |
-| Documentation | This README, threat model, checklist, nginx guide, root `SECURITY.md` | `security/THREAT_MODEL.md`, `security/CHECKLIST.md`, `SECURITY.md` |
+| Documentation | Main end-to-end ASCII security map (`ARCHITECTURE.md`), this README, threat model, checklist, nginx guide, root `SECURITY.md` | `security/ARCHITECTURE.md`, `security/THREAT_MODEL.md`, `security/CHECKLIST.md`, `SECURITY.md` |
 
 ## What is NOT covered (open items)
 
