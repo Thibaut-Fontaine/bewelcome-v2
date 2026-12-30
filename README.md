@@ -98,9 +98,21 @@ dependencies inside Docker, so it can take a few minutes.
 This single command builds the backend and frontend images, starts the database,
 backend, and frontend, and waits until the API health endpoint and the frontend
 are reachable (up to 120 seconds; on failure it prints Compose status and logs
-and exits non-zero).
+and exits non-zero). Once the stack is healthy it also opens
+<http://127.0.0.1:5173/> in your default desktop browser (non-blocking; uses
+`xdg-open` on Linux, `open` on macOS, and `wslview` or `cmd.exe` on WSL). Set
+`BROWSER` to override the launcher. If no browser launcher or desktop session
+is available, it prints a note and leaves the stack running.
 
-Then open:
+To skip browser auto-open (headless, CI or tests), pass `--no-open` or set
+`NO_OPEN=1`:
+
+```bash
+./start.sh --no-open
+NO_OPEN=1 ./start.sh
+```
+
+Then open (or let the script open):
 
 - Frontend: <http://localhost:5173>
 - API health (direct): <http://localhost:3000/api/v1/health>
@@ -123,6 +135,7 @@ automatically.
 Useful commands:
 
 ```bash
+./start.sh --no-open       # start without opening a browser
 ./start.sh logs            # follow logs from all services
 ./start.sh stop            # stop the stack, keep database data
 ./start.sh stop --volumes  # stop the stack and DELETE the database volume
@@ -290,7 +303,7 @@ afterward; only point it at a disposable database.
 │   ├── scripts/           # generate-dev-cert.sh (self-signed, gitignored)
 │   ├── tests/             # security-audit.mjs (dependency-free static audit)
 │   └── docker-compose.tls.yml  # optional local HTTPS Compose override
-├── start.sh              # one-command build, start, and readiness check
+├── start.sh              # one-command build, start, readiness check, browser open
 ├── docker-compose.yml
 ├── .env.example
 ├── AGENTS.md             # repository scope and contribution/agent rules

@@ -2,7 +2,8 @@
 # One-command launcher for the BeWelcome v2 local stack.
 #
 # Usage:
-#   ./start.sh                  build images and start db + backend + frontend
+#   ./start.sh                  build images, start db + backend + frontend, open app
+#   ./start.sh --no-open        start the stack without opening a browser
 #   ./start.sh stop             stop the stack (keep database data)
 #   ./start.sh stop --volumes   stop the stack and DELETE the database volume
 #   ./start.sh logs             follow logs from all services
@@ -12,6 +13,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 APP_URL="http://127.0.0.1:5173"
+OPEN_URL="${APP_URL}/"
 API_URL="http://127.0.0.1:3000/api/v1/health"
 READY_TIMEOUT_SECONDS="${READY_TIMEOUT_SECONDS:-120}"
 COMPOSE=()
@@ -19,11 +21,25 @@ COMPOSE=()
 usage() {
   cat <<'EOF'
 Usage:
-  ./start.sh                  Build images and start db + backend + frontend
+  ./start.sh                  Build images, start db + backend + frontend, and open the app
+  ./start.sh --no-open        Start the stack without opening a browser
   ./start.sh stop             Stop the stack (keep database data)
   ./start.sh stop --volumes   Stop the stack and DELETE the database volume
   ./start.sh logs             Follow logs from all services
   ./start.sh help             Show this help
+
+Options:
+  --no-open                   Do not open the app in the default browser after startup
+
+Environment:
+  NO_OPEN=1                   Disable browser auto-open after startup
+  BROWSER=<command>           Command used to open the app (overrides desktop detection)
+  READY_TIMEOUT_SECONDS=<n>   Readiness timeout in seconds (default: 120)
+
+After a successful start the app is opened in the default desktop browser
+(xdg-open on Linux, open on macOS, wslview/cmd.exe on WSL). Browser auto-open
+is skipped when no browser launcher or desktop session is available; the stack
+stays up and the URL is printed.
 EOF
 }
 
@@ -126,7 +142,127 @@ show_diagnostics() {
   "${COMPOSE[@]}" logs --tail=100 >&2 || true
 }
 
-command_name="${1:-start}"
+open_browser() {
+  local url="$1"
+  local -a launcher=()
+  local uname_s
+  local is_wsl=false
+
+  if [[ "$no_open" == true ]]; then
+    echo "Browser auto-open skipped (--no-open / NO_OPEN)."
+    return 0
+  fi
+
+  uname_s="$(uname -s 2>/dev/null || echo unknown)"
+  if [[ "$uname_s" == "Linux" ]] && grep -qiE 'microsoft|wsl' /proc/version 2>/dev/null; then
+    is_wsl=true
+  fi
+
+  # Explicit BROWSER override: split on whitespace without eval so arguments
+  # (and paths) are passed literally to the launcher.
+  if [[ -n "${BROWSER:-}" ]]; then
+    read -r -a launcher <<< "$BROWSER"
+  fi
+
+  if [[ ${#launcher[@]} -eq 0 ]]; then
+    if [[ "$is_wsl" == true ]]; then
+      if command -v wslview >/dev/null 2>&1; then
+        launcher=(wslview)
+      elif command -v cmd.exe >/dev/null 2>&1; then
+        launcher=(cmd.exe /c start "")
+      fi
+    fi
+  fi
+
+  if [[ ${#launcher[@]} -eq 0 ]]; then
+    case "$uname_s" in
+      Darwin)
+        if command -v open >/dev/null 2>&1; then
+          launcher=(open)
+        fi
+        ;;
+      MINGW*|MSYS*|CYGWIN*)
+        if command -v cmd.exe >/dev/null 2>&1; then
+          launcher=(cmd.exe /c start "")
+        fi
+        ;;
+    esac
+  fi
+
+  # Fallback for Linux and WSL systems with an X/Wayland session.
+  if [[ ${#launcher[@]} -eq 0 ]] && command -v xdg-open >/dev/null 2>&1; then
+    launcher=(xdg-open)
+  fi
+
+  if [[ ${#launcher[@]} -eq 0 ]]; then
+    echo "Note: no browser launcher found. Open $url manually when ready."
+    return 0
+  fi
+
+  # Only auto-open a GUI browser when a desktop session looks available.
+  # An explicit BROWSER override or WSL (Windows browser) is honored as-is.
+  if [[ -z "${BROWSER:-}" && "$is_wsl" != true ]]; then
+    case "$uname_s" in
+      Linux|MINGW*|MSYS*|CYGWIN*)
+        if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
+          echo "Note: no desktop session detected (DISPLAY/WAYLAND_DISPLAY unset). Open $url manually."
+          return 0
+        fi
+        ;;
+    esac
+  fi
+
+  echo "Opening $url in your browser..."
+  if command -v nohup >/dev/null 2>&1; then
+    nohup "${launcher[@]}" "$url" >/dev/null 2>&1 &
+  else
+    "${launcher[@]}" "$url" >/dev/null 2>&1 &
+  fi
+  disown 2>/dev/null || true
+  return 0
+}
+
+no_open=false
+if [[ "${NO_OPEN:-}" == "1" || "${NO_OPEN:-}" == "true" || "${NO_OPEN:-}" == "yes" ]]; then
+  no_open=true
+fi
+command_name=""
+remove_volumes=false
+
+for arg in "$@"; do
+  case "$arg" in
+    --no-open)
+      no_open=true
+      ;;
+    start|stop|logs|help|-h|--help)
+      if [[ -n "$command_name" ]]; then
+        usage >&2
+        die "Unexpected argument: $arg"
+      fi
+      command_name="$arg"
+      ;;
+    --volumes|-v)
+      if [[ "$command_name" == "stop" ]]; then
+        remove_volumes=true
+      elif [[ -z "$command_name" ]]; then
+        usage >&2
+        die "Unknown command: $arg"
+      else
+        usage >&2
+        die "Unknown option for '$command_name': $arg"
+      fi
+      ;;
+    *)
+      if [[ -z "$command_name" ]]; then
+        usage >&2
+        die "Unknown command: $arg"
+      fi
+      usage >&2
+      die "Unknown option for '$command_name': $arg"
+      ;;
+  esac
+done
+command_name="${command_name:-start}"
 
 case "$command_name" in
   start)
@@ -166,23 +302,12 @@ Database migrations run automatically when the backend container starts.
 Follow logs: ./start.sh logs
 Stop:        ./start.sh stop
 EOF
+
+    open_browser "$OPEN_URL"
     ;;
 
   stop)
     require_docker
-    shift || true
-    remove_volumes=false
-    for arg in "$@"; do
-      case "$arg" in
-        --volumes|-v)
-          remove_volumes=true
-          ;;
-        *)
-          usage >&2
-          die "Unknown option for 'stop': $arg"
-          ;;
-      esac
-    done
 
     if [[ "$remove_volumes" == true ]]; then
       echo "Stopping BeWelcome v2 and deleting the database volume..."
